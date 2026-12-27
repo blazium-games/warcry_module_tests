@@ -23,6 +23,11 @@ func _after_each() -> void:
 		client.set_playback(null)
 		client.set_capture_effect(null)
 	free_all()
+	# Rebuilding the editor bus layout removes old EditorAudioBus controls
+	# immediately and queues them for deletion at the end of the frame.
+	if Engine.is_editor_hint() and is_inside_tree():
+		await get_tree().process_frame
+		await get_tree().process_frame
 	assert_no_new_orphans("No orphan nodes should remain after Warcry state/audio test")
 
 
