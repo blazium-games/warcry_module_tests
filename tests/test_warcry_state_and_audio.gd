@@ -1,7 +1,11 @@
 extends AutoworkTest
 
 
+var _existing_orphans: PackedInt64Array
+
+
 func _before_each() -> void:
+	_existing_orphans = Node.get_orphan_node_ids()
 	note_orphan_baseline()
 	var client = Engine.get_singleton("Warcry")
 	if client:
@@ -23,12 +27,26 @@ func _after_each() -> void:
 		client.set_playback(null)
 		client.set_capture_effect(null)
 	free_all()
-	# Rebuilding the editor bus layout removes old EditorAudioBus controls
-	# immediately and queues them for deletion at the end of the frame.
-	if Engine.is_editor_hint() and is_inside_tree():
-		await get_tree().process_frame
-		await get_tree().process_frame
-	assert_no_new_orphans("No orphan nodes should remain after Warcry state/audio test")
+	if not Engine.is_editor_hint():
+		assert_no_new_orphans("No orphan nodes should remain after Warcry state/audio test")
+		return
+
+	# The editor detaches old bus controls and queues them for deletion while
+	# updating the mixer. Waiting a frame here also runs unrelated editor scans.
+	var leaks: Array[String] = []
+	for id in Node.get_orphan_node_ids():
+		if _existing_orphans.has(id):
+			continue
+		var node := instance_from_id(id) as Node
+		if node == null:
+			continue
+		var top := node
+		while top.get_parent() != null:
+			top = top.get_parent()
+		if top.is_class("EditorAudioBus") and top.is_queued_for_deletion():
+			continue
+		leaks.append("%s (%s)" % [node.name, node.get_class()])
+	assert_true(leaks.is_empty(), "Unexpected orphan nodes after Warcry test: %s" % [leaks])
 
 
 func test_mute_deaf_and_speaking_state() -> void:
