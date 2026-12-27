@@ -77,6 +77,14 @@ func test_get_playback_stream_configuration() -> void:
 func test_setup_audio_io_null_parent_and_node_parent() -> void:
 	var client = Engine.get_singleton("Warcry")
 
+	# The editor logs a warning and creates UI nodes on the first capture
+	# attempt with input disabled. Only enable the headless dummy input.
+	var dummy := AudioServer.get_driver_name() == "Dummy"
+	var setting := "audio/driver/enable_input"
+	var original: bool = ProjectSettings.get_setting(setting, false)
+	if dummy:
+		ProjectSettings.set_setting(setting, true)
+	var had_bus := AudioServer.get_bus_index("WarcryCap") != -1
 	var ok_null: bool = client.setup_audio_io(null)
 	assert_true(ok_null, "setup_audio_io(null) should create WarcryCap capture bus")
 	var bus_idx: int = AudioServer.get_bus_index("WarcryCap")
@@ -103,6 +111,12 @@ func test_setup_audio_io_null_parent_and_node_parent() -> void:
 	var child_count_before := container.get_child_count()
 	assert_true(client.setup_audio_io(container), "Repeated setup_audio_io should be idempotent")
 	assert_eq(container.get_child_count(), child_count_before, "Repeated setup_audio_io should not duplicate nodes")
+	mic_node.stop()
+	playback_node.stop()
+	if dummy:
+		ProjectSettings.set_setting(setting, original)
+	if not had_bus and bus_idx >= 0:
+		AudioServer.remove_bus(bus_idx)
 
 
 func test_set_capture_effect_and_playback_setters() -> void:
