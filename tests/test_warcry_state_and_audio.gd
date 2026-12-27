@@ -1,7 +1,7 @@
 extends AutoworkTest
 
 
-var _existing_orphans: PackedInt64Array
+var _existing_orphans: Array[int]
 
 
 func _before_each() -> void:
